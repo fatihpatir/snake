@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Neon Snake Pro | Fatih Patır</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #00ffcc; --bg: #050505; --panel: #111111; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; outline: none; }
+        
+        body { 
+            background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif;
+            margin: 0; height: 100vh; display: flex; overflow: hidden; touch-action: none;
+        }
+
+        /* SOL PANEL */
+        .sidebar {
+            width: 350px; background: var(--panel); border-right: 2px solid rgba(255,255,255,0.05);
+            padding: 40px; display: flex; flex-direction: column; justify-content: space-between;
+            z-index: 10;
+        }
+
+        /* ANA OYUN ALANI */
+        .main-content {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            padding: 20px; gap: 20px; overflow-y: auto;
+            background: radial-gradient(circle at center, #111 0%, #050505 100%);
+        }
+
+        #game-canvas {
+            background: #000; border: 5px solid var(--primary); border-radius: 20px;
+            box-shadow: 0 0 30px rgba(0, 255, 204, 0.2); 
+            width: 90vmin; max-width: 380px; aspect-ratio: 1;
+        }
+
+        /* SKOR KARTLARI */
+        .stat-card { background: rgba(255,255,255,0.03); padding: 20px; border-radius: 15px; margin-bottom: 20px; border-left: 4px solid var(--primary); }
+        .stat-label { font-size: 0.75rem; color: #777; text-transform: uppercase; letter-spacing: 2px; }
+        .stat-value { font-size: 2.5rem; font-weight: 900; color: var(--primary); }
+
+        /* TEMA MODAL */
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .modal-content { background: #1a1a1a; padding: 30px; border-radius: 20px; border: 2px solid var(--primary); text-align: center; width: 300px; }
+
+        /* BUTONLAR */
+        .action-btn { 
+            background: var(--panel); border: 1px solid #333; color: white; padding: 15px; 
+            border-radius: 12px; cursor: pointer; font-weight: bold; margin-bottom: 12px; width: 100%;
+            display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.2s;
+        }
+        .action-btn:hover { border-color: var(--primary); background: #1a1a1a; }
+
+        /* KONTROLLER */
+        .d-pad { display: grid; grid-template-columns: repeat(3, 70px); grid-template-rows: repeat(2, 70px); gap: 15px; }
+        .ctrl-btn { 
+            width: 70px; height: 70px; background: #151515; border: 2px solid var(--primary); 
+            border-radius: 18px; color: var(--primary); font-size: 1.5rem;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 5px 0 var(--primary); cursor: pointer;
+        }
+        .ctrl-btn:active { transform: translateY(5px); box-shadow: 0 0 0 var(--primary); }
+
+        .dev-footer { font-size: 13px; font-weight: bold; color: #555; margin-top: 20px; }
+        .dev-footer a { color: var(--primary); text-decoration: none; border: 1px solid var(--primary); padding: 4px 8px; border-radius: 4px; }
+
+        /* MOBİL DÜZEN */
+        @media (max-width: 900px) {
+            body { flex-direction: column; overflow-y: auto; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 2px solid rgba(255,255,255,0.05); padding: 20px; order: 2; }
+            .main-content { order: 1; flex: none; min-height: 70vh; padding: 40px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="themeModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-top:0">TEMA SEÇ</h3>
+            <div style="display:flex; gap:15px; justify-content:center; margin-bottom:25px;">
+                <div onclick="setTheme('#00ffcc')" style="width:45px; height:45px; background:#00ffcc; border-radius:50%; cursor:pointer; border:3px solid white;"></div>
+                <div onclick="setTheme('#ff2d55')" style="width:45px; height:45px; background:#ff2d55; border-radius:50%; cursor:pointer;"></div>
+                <div onclick="setTheme('#ffcc00')" style="width:45px; height:45px; background:#ffcc00; border-radius:50%; cursor:pointer;"></div>
+            </div>
+            <button class="action-btn" onclick="closeModal()" style="background:var(--primary); color:black;">KAPAT</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div>
+            <h2 style="color:var(--primary); margin:0 0 30px 0;"><i class="fas fa-ghost"></i> SNAKE PRO</h2>
+            <div class="stat-card">
+                <div class="stat-label">SKOR</div>
+                <div id="score-val" class="stat-value">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">REKOR</div>
+                <div id="best-val" class="stat-value">0</div>
+            </div>
+            <button class="action-btn" onclick="togglePause()" id="pauseBtn"><i class="fas fa-pause"></i> DURAKLAT</button>
+            <button class="action-btn" onclick="openModal()"><i class="fas fa-palette"></i> TEMALAR</button>
+        </div>
+        <div class="dev-footer">
+            YAPIM: <a href="https://fatihpatir.github.io/web" target="_blank">FATIH PATIR</a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <canvas id="game-canvas"></canvas>
+        <div class="d-pad">
+            <div style="grid-column:2" class="ctrl-btn" ontouchstart="changeDir('UP')"><i class="fas fa-chevron-up"></i></div>
+            <div style="grid-column:1; grid-row:2" class="ctrl-btn" ontouchstart="changeDir('LEFT')"><i class="fas fa-chevron-left"></i></div>
+            <div style="grid-column:2; grid-row:2" class="ctrl-btn" ontouchstart="changeDir('DOWN')"><i class="fas fa-chevron-down"></i></div>
+            <div style="grid-column:3; grid-row:2" class="ctrl-btn" ontouchstart="changeDir('RIGHT')"><i class="fas fa-chevron-right"></i></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("game-canvas");
+        const ctx = canvas.getContext("2d");
+        const box = 20; canvas.width = 400; canvas.height = 400;
+
+        let snake = [{x: 10 * box, y: 10 * box}];
+        let food = { x: 15 * box, y: 15 * box };
+        let score = 0;
+        let bestScore = localStorage.getItem("snakeBestScore") || 0;
+        let d = "RIGHT";
+        let isPaused = false;
+        let gameSpeed = 160; 
+        let gameLoop;
+
+        document.getElementById("best-val").innerText = bestScore;
+
+        function openModal() { isPaused = true; document.getElementById("themeModal").style.display = "flex"; }
+        function closeModal() { isPaused = false; document.getElementById("themeModal").style.display = "none"; }
+        
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById("pauseBtn").innerHTML = isPaused ? '<i class="fas fa-play"></i> DEVAM ET' : '<i class="fas fa-pause"></i> DURAKLAT';
+        }
+
+        function setTheme(color) {
+            document.documentElement.style.setProperty('--primary', color);
+            // Modal içindeki yuvarlakların borderını temizle ve seçilene ekle (opsiyonel görsel detay)
+            closeModal();
+        }
+
+        function changeDir(dir) {
+            if(isPaused) return;
+            if(dir == "LEFT" && d != "RIGHT") d = "LEFT";
+            if(dir == "UP" && d != "DOWN") d = "UP";
+            if(dir == "RIGHT" && d != "LEFT") d = "RIGHT";
+            if(dir == "DOWN" && d != "UP") d = "DOWN";
+        }
+
+        function draw() {
+            if(isPaused) return;
+
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for(let i = 0; i < snake.length; i++) {
+                ctx.fillStyle = (i == 0) ? getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() : "rgba(255,255,255,0.2)";
+                ctx.fillRect(snake[i].x, snake[i].y, box-1, box-1);
+            }
+
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(food.x, food.y, box-1, box-1);
+
+            let snakeX = snake[0].x;
+            let snakeY = snake[0].y;
+
+            if( d == "LEFT") snakeX -= box;
+            if( d == "UP") snakeY -= box;
+            if( d == "RIGHT") snakeX += box;
+            if( d == "DOWN") snakeY += box;
+
+            if(snakeX < 0) snakeX = canvas.width - box;
+            if(snakeX >= canvas.width) snakeX = 0;
+            if(snakeY < 0) snakeY = canvas.height - box;
+            if(snakeY >= canvas.height) snakeY = 0;
+
+            if(snakeX == food.x && snakeY == food.y) {
+                score++;
+                document.getElementById("score-val").innerText = score;
+                if(score > bestScore) {
+                    bestScore = score;
+                    localStorage.setItem("snakeBestScore", bestScore);
+                    document.getElementById("best-val").innerText = bestScore;
+                }
+                if(score % 5 == 0 && gameSpeed > 60) {
+                    gameSpeed -= 15;
+                    resetInterval();
+                }
+                food = { x: Math.floor(Math.random() * 19) * box, y: Math.floor(Math.random() * 19) * box };
+            } else {
+                snake.pop();
+            }
+
+            let newHead = { x: snakeX, y: snakeY };
+
+            if(collision(newHead, snake)) {
+                clearInterval(gameLoop);
+                alert("OYUN BİTTİ! PUAN: " + score);
+                location.reload();
+            }
+            snake.unshift(newHead);
+        }
+
+        function collision(head, array) {
+            for(let i = 0; i < array.length; i++) {
+                if(head.x == array[i].x && head.y == array[i].y) return true;
+            }
+            return false;
+        }
+
+        function resetInterval() {
+            clearInterval(gameLoop);
+            gameLoop = setInterval(draw, gameSpeed);
+        }
+
+        gameLoop = setInterval(draw, gameSpeed);
+
+        document.addEventListener("keydown", (e) => {
+            if(e.code == "ArrowLeft") changeDir("LEFT");
+            if(e.code == "ArrowUp") changeDir("UP");
+            if(e.code == "ArrowRight") changeDir("RIGHT");
+            if(e.code == "ArrowDown") changeDir("DOWN");
+            if(e.code == "Space") togglePause();
+        });
+
+        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+    </script>
+</body>
+</html>
